@@ -133,10 +133,18 @@ export default function Home()
               </svg>
             </button>
           </Link>
+          
         </div>
 
-        <img className="mx-auto p-6" src="https://brainmade.org/88x31-light.png"/>
-      </Section>
+        <a href="https://brainmade.org/" target="_blank" rel="noreferrer">
+          <img className="mx-auto p-4" src="https://brainmade.org/88x31-light.png"/>
+        </a>
+        
+        <a href="https://www.digits.net" target="_blank" rel="noreferrer">
+          <img className="mx-auto p-4 border-none" src="https://counter.digits.net/?counter={a0ff386b-6161-7754-7180-1f98e4cb9b41}&template=simple" 
+          alt="Hit Counter by Digits" />
+        </a>
+      </Section>      
     </div>
   )
 }
