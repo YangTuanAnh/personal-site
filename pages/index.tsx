@@ -124,6 +124,13 @@ export default function Home()
           <AiFillMail className="mr-2"/> yangtuananh2003@gmail.com
         </SocialMediaLink>
 
+        <a href='https://ko-fi.com/E1E8SIVHI' target='_blank'  rel="noreferrer">
+          <img 
+              height='36' className='border-0 h-14 p-2' 
+              src='https://storage.ko-fi.com/cdn/kofi6.png?v=6' 
+              alt='Buy Me a Coffee at ko-fi.com' />
+        </a>
+
         <div className="text-center m-6">
           <Link href="/posts">
             <button className="transition ease-in-out hover:-translate-y-1 hover:scale-110 bg-amber-400 hover:brightness-110 text-neutral-900 inline-flex px-4 py-2 rounded-lg items-center">
