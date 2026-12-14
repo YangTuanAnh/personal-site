@@ -1,0 +1,507 @@
+---
+icon: "💻"
+title: "Advent of Code 2026"
+desc: "Writeup for Advent of Code 2026, and the quick update on the fucked up laptop trilogy"
+publishedAt: "2026-12-13"
+thumbnail: "/images/posts/aoc_2026/aoc_homepage.png"
+---
+
+# I Have No Screen and I Must Scream
+
+It's been two months since the last blog, whoops! I've been busy with coursework, and doing a Master's degree at a QS10 university really does reflect that dificulty. Who knew? Anyways, this is a two-in-one blog because I have other blogs lined up before the end of 2026.
+
+Also, new laptop! The screen finally off’d itself a week after the last assignment (thank god!). Scored a pretty decent second-hand machine, 32GB of RAM for 600 SGD is honestly a steal. 
+
+![New Laptop](/images/posts/aoc_2026/new_laptop.png)
+
+Here’s the final blow on the old machine, rest in peace granny (2016-2026)
+
+![Busted Screen](/images/posts/aoc_2026/busted_screen.jpg)
+
+# Advent of Code 2026
+
+I started participating in [Advent of Code](https://adventofcode.com/2026) back in [2025](https://github.com/YangTuanAnh/aoc2025). I got all 12 days done for AoC this year, and this is my writeup for every problem, including my thought process and feedback on the problems.
+
+I planned on using C++, Python, Julia and Go, until I realize Go is terrible for string parsing - which shows up for every problem. Only solved in C++ once problems started getting harder from day 7 onwards - since I had more control of the language, and Python where implementation from scratch in C++ felt less worth the effort than using algorithm libraries.
+
+![AoC Homepage](/images/posts/aoc_2026/aoc_homepage.png)
+
+Codeberg repo: [https://codeberg.org/YangTuanAnh/AOC26](https://codeberg.org/YangTuanAnh/AOC26)
+
+## Day 1
+
+Ezpz, we only need the largest 3 elements and smallest 3 elements of a list. There are several ways to do this, include sorting the array in `O(nlogn)` and get the first 3 and last 3 elements, or taking advantage of the small number of elements and do 1 pass for the maximum element, and ignore the found ones in `O(nm)` with m = 3.
+
+C++ now has [`partial_sort`](https://en.cppreference.com/cpp/algorithm/partial_sort) , which finds the first m elements in `O(nlogm)` complexity by performing - to no one’s surprise - [partial sorting](https://en.wikipedia.org/wiki/Partial_sorting).
+
+```cpp
+partial_sort(v.begin(), v.begin()+3, v.end(), greater{}); // put 3 largest numbers at front
+partial_sort(v.begin(), v.begin()+3, v.end()); // put 3 smallest numbers at front
+
+```
+
+## Day 2
+
+Started by assigning the pattern onto a dictionary, so I could generalize this problem onto any unique character pattern. The distance function works by adding the distance between 2 characters by right-wise distance on the pattern string. 
+
+```cpp
+string p = "roygbv";
+const int n = p.size();
+unordered_map<char, int> id;
+for (int i=0; i<n; i++) id[p[i]] = i;
+
+auto distance = & {
+    int ans = 0;
+    char prev = id[p[0]];
+    for (auto &c: s) {
+        if (id[c]>prev) ans += id[c]-prev;
+        else ans += p.size() - prev + id[c];
+        prev = id[c];
+    }
+    return ans;
+};
+```
+
+For part 2, you can extend the distance by reorganizing the target string into the left-shifted pattern string. Given the pattern is `roygbv` , the sorted string would have a pattern of `r..rv..vb..bg..gy..yo..o`
+
+```cpp
+sort(s.begin(), s.end(), &{
+    return (id[a]+n-1)%n > (id[b]+n-1)%n;
+});
+```
+
+## Day 3
+
+Only held an anchor at the top-left corner if there is a `#` and iterate for square sides where the other 3 corners might also include a `#` . 
+
+```cpp
+int ans1 = 0;
+for (int i=0; i<n; i++)
+    for (int j=0; j<m; j++) {
+        if (grid[i][j]=='.') continue;
+        for (int k=1; k<min(n-i, m-j); k++)
+            ans1 += grid[i+k][j+k] == '#' &&
+                    grid[i][j+k] == '#' &&
+                    grid[i+k][j]=='#';
+    }
+```
+
+For part 2, the asked squares are no longer grid-aligned. However, the idea is generally still the same. You can construct “tilted” squares by holding the top-left anchor, selecting any point below as the bottom-left anchor, and algebraically find the other 2 corners. 
+
+```cpp
+int ans2 = 0;
+for (int i=0; i<n; i++)
+    for (int j=0; j<m; j++) {
+        if (grid[i][j]=='.') continue;
+        for (int p=1; p<n-i; p++)
+            for (int q=0; q<m-j; q++) {
+                int cnt = 0;
+                if (p+i<n && q+j<m && grid[p+i][q+j]=='#') cnt++;
+                if (i-q>=0 && j+p<m && grid[i-q][j+p]=='#') cnt++;
+                if (i+p-q<n && i+p-q>=0 && j+p+q<m && grid[i+p-q][j+p+q]=='#') cnt++;
+                ans2 += cnt==3;
+            }
+    }
+```
+
+Visualization of the algebraic construction for the corners:
+
+![Day 3 Viz](/images/posts/aoc_2026/day_3_viz.png)
+
+## Day 4
+
+Part 1 and 2 shares the same function to get the print cost of each barcode. Trivial if there is at most 1 known instruction. Else, we iterate by the size of the possible repeating pattern (1 being every instruction is the same, and `s.size()` meant no repeating pattern at all), and check whether every instruction at `i`, `i+j` , `i+2j`, … shares at most 1 known instruction. Return the first pattern size that satisfies this condition. The check runs in `O(n)` since we only need to track the first known instruction during every jump, for `i` from 0 to `j-1` . Total complexity is `O(n^2)`.
+
+```cpp
+auto get_print = [](const string &s) {
+    int cnt = 0;
+    for (int i=0; i<s.size(); i++) cnt += s[i]!='?';
+    if (cnt<2) return 1;
+
+    for (int i=1; i<=s.size(); i++) {
+        bool found = true;
+        for (int j=0; j<i; j++) {
+            char curr = '?';
+            for (int k=j; k<s.size(); k+=i) {
+                if (s[k]=='?') continue;
+                if (curr=='?') curr = s[k];
+                else if (s[k]!=curr) {
+                    found = false;
+                    break;
+                }
+            }
+            if (!found) break;
+        }
+        if (found) return i;
+    }
+};
+```
+
+## Day 5
+
+Not really a “hard to solve” problem, just an “annoying to implement” problem. You can solve either iteratively or recursively for both parts. I chose to do it recursively for funsies, I guess? The important thing to remember is that when the display is empty (after backspacing), it must default to `0`. Watch out for division by zero and halting cases in part 2.
+
+Implementation wise, the backspace and octo buttons are reprenseted as booleans, and other operations as seperate vectors with their corresponding values. All values after computation in each part is stored in the map (could’ve used maybe a set?)
+
+```cpp
+bool bksp = false;
+bool octo = false;
+unordered_map<int, bool> m;
+vi digits, mult, divide;
+unordered_map<char, char> edit; 
+```
+
+## Day 6
+
+The main idea of part 1 is to find the 4 corners (the nodes with only 2 neighbors) and perform BFS from the 4 corners, as the distance to the closest corner. The node with the largest distance between corners would then have to be the center.
+
+For part 2, you should pick a corner and assign it `(0, 0)`, pick either adjacent corner (do so by performing BFS and find any closest corner that isn’t itself) and assign it `(0, n)` with n being the distance between the the corners. These path between these 2 points act as the edge of the grid. Fill the points on the path accordingly, from `(0, 1)` to `(0, n-1).` You can then perform BFS again and fill the coordinates in a sweepline manner. 
+
+Note that we are assigning coordinates arbitrarily. For cartesian coordinates, there is always an X axis, a Y axis and a center point, and we’ve just assigned them arbitrarily. Since there are a total of 8 combinations (4 corners, 2 adjacent edges as the X axis), we can just trial-and-error them all.
+
+![Day 6 Viz](/images/posts/aoc_2026/day_6_viz.png)
+
+We could iterate through these combinations using two transformations (rotating by 90 degrees, and mirroring). This is also the properties of the [dihedral group D4](https://en.wikipedia.org/wiki/File:Roland_Uhl_-_Diedergruppe_D4.gif).
+
+Given coordinates for point A, B, C, we will check for its validity by comparing whether the relative difference between points matches the correct orientation. And then get the coordinate for node 2026 on the correct orientation, after accordingly translating for points A, B, C.
+
+```cpp
+vector<pii> coords(n);
+for (int i=0; i<n; i++) {
+    int d0 = d[i], d1 = d_1[i];
+    int r = (d0 + d1 - L) / 2;
+    int c = d0 - r;
+    coords[i] = {r, c};
+}
+vi focus = {
+	get_id(1), 
+	get_id(2), 
+	get_id(3), 
+	get_id(2026)
+};
+auto rotate = & {
+    for (auto &i: focus) {
+        coords[i].x = L - coords[i].x;
+        swap(coords[i].x, coords[i].y);
+    }
+};
+auto mirror = & {
+    for (auto &i: focus)
+        coords[i].x = L - coords[i].x;
+};
+for (int i=0; i<2; i++) {
+    for (int j=0; j<4; j++) {
+        int dx = 47 - coords[focus[0]].x;
+        int dy = 30 - coords[focus[0]].y;
+        pii c2 = {
+		        coords[focus[1]].x + dx, 
+		        coords[focus[1]].y + dy
+	      };
+        pii c3 = {
+		        coords[focus[2]].x + dx, 
+		        coords[focus[2]].y + dy\
+		    };
+        if (c2 == make_pair(29, 59) && 
+		        c3 == make_pair(56, 35)) {
+	            cout << coords[focus[3]].x + dx << ',' 
+			            << coords[focus[3]].y + dy;
+            return;
+        }
+        rotate();
+    }
+    mirror();
+}
+```
+
+## Day 7
+
+First problem where I felt true fear for AoC 2026. The testcases for part 1 was built so that you can always build a [Directed Acyclic Graph](https://en.wikipedia.org/wiki/Directed_acyclic_graph) if you interpret each operation by treating the source coordinates can always be precalculated. You can use [topological sort](https://en.wikipedia.org/wiki/Topological_sorting) to build the calculation order to get `SHOVEL` without using every instruction.
+
+For coordinate `X`, the required coordinates no longer build a nice DAG. You might still be able to do something by building a computational graph, but I haven’t tried that and likely way too complex.
+
+Let’s change our perspective for this problem. We’ll now interpret each command as linear equations. We have 3 instruction types and we’ll call them: assignment (`AT`), translation (`FROM`), midway (`BETWEEN`). 
+
+For the assignment instruction (`X is at A`), we’ll interpret it as `X = A`
+
+For the translation instruction (`X is B from Y`), we’ll interpret it as `X - Y = B` 
+
+For the midway instruction (`X is between Y and Z`), we’ll interpret it as `2X - Y - Z = 0`
+
+Now the goal is to solve all of these linear equations and find the answer for coordinate `X` . Any linear solver would be fine, Python and Julia would be perfect. I felt lazy implementing a linear solver in C++ but I also didn’t wanna give in to using libraries just yet. Found a short implementation using Python without any external libraries that I’m happy with.
+
+```python
+from collections import defaultdict
+
+C = lambda s: complex(*map(int, s.split(',')))
+rows = {}
+
+def elim(a, b, p):
+    if abs(f := a[p]) > 1e-9:
+        for k in b: a[k] -= f * b[k]
+
+for line in open('day_7_input.txt'):
+    match line.split():
+        case a, _, 'at', xy:
+            r = {a: 1, '': C(xy)}
+        case a, _, d, 'from', b:
+            r = {a: 1, b: -1, '': C(d)}
+        case a, _, 'between', b, _, c:
+            r = {a: 2, b: -1, c: -1, '': 0j}
+
+    row = defaultdict(float, r)
+    for p, pr in rows.items(): elim(row, pr, p)
+
+    if p := next((k for k in row if k and abs(row[k]) > 1e-9), 0):
+        c = row[p]
+        for k in row: row[k] /= c
+        for o in rows.values(): elim(o, row, p)
+        rows[p] = row
+
+print(rows['SHOVEL'][''], rows['X'][''])
+```
+
+## Day 8
+
+Day 6 and 7 required too much implementation time. Rejoice as day 8 finally asks for a simple elegant answer instead of writing 100+ LOCs. Simple simulation would suffice for part 1.
+
+As soon as you generate enough of these, you will soon to notice that there are no cyclic repeating patterns. Now here comes the deduction for any index back to any character on the seed string.
+
+Let `n` be the length of the seed, and the `offset` be the length between the current index to the seed. Find the first k where `k(k+1)/2 >= offset` . Since the length of the password grows by 1, 2, 3, k, the total increased length can be formulated as `1+…+k=k(k+1)/2`. In the k-size segment, the index of a character is “reversed” before appended on the password. So you can infer the position of the index to the previous k-size segment by `k + k(k+1)/2 - offset` . Repeat until the current index is less than `n`.
+
+Implementation wise, you might think to solve `k(k+1)/2 - offset = 0` or `k^2 + k - 2*offset` as a quadratic equation and find that `k = -1 + sqrt(1-8*offset)` . However, I found that`sqrt(2*offset)` is also a good enough approximation.
+
+```cpp
+auto get_pos = & {
+    while (i > seed.size()) {
+        ll offset = i-seed.size();
+        ll k = round(sqrt(2*offset));
+        ll comb = k*(k+1)/2;
+        i = k + comb - offset;
+    }=k
+    return seed[i-1];
+};
+```
+
+## Day 9
+
+Bad news, I did not end up finding the most optimized answer for day 9. I only finished part 2 after day 12 because I was so determined to finish it without hints.
+
+We first assign helper functions to determine whether we are allowed to connect to a position. It is also useful to be “unsure” whether a position is valid. A position is sure to have a shape when it is sure to connect to 2 sides, or NOT to connect to 2 sides. Iteratively repeat this on the mainboard until no new shapes can be added.
+
+```cpp
+unordered_set<char> up = {'|', 'F', '7'},
+                    down = {'|', 'L', 'J'},
+                    left = {'-', 'F', 'L'},
+                    right = {'-', '7', 'J'};
+
+int dx[] = {-1, 0, 1, 0}, dy[] = {0, -1, 0, 1};
+auto check_up = & {
+    if (x==0) return "N";
+    if (up.find(grid[x-1][y]) != up.end()) return "Y";
+    return (grid[x-1][y] == '.' ? "?" : "N");
+};
+auto check_down = & {
+    if (x+1==n) return "N";
+    if (down.find(grid[x+1][y]) != down.end()) return "Y";
+    return (grid[x+1][y] == '.' ? "?" : "N");
+};
+auto check_left = & {
+    if (y==0) return "N";
+    if (left.find(grid[x][y-1]) != left.end()) return "Y";
+    return (grid[x][y-1] == '.' ? "?" : "N");
+};
+auto check_right = & {
+    if (y+1==m) return "N";
+    if (right.find(grid[x][y+1]) != right.end()) return "Y";
+    return (grid[x][y+1] == '.' ? "?" : "N");
+};
+```
+
+Part 2 asks for 1 large circuit with the least total cost. It seems to be enough to always just apply two rules: every vertex must have degree two, and, we never close a loop early. I sort of gave up and just check whether adding this shape would form an early loop - by tracing and see if we arrived back to the start with unfilled tiles - and then continue using the primitive conditions from part 1.
+
+## Day 10
+
+BFS works fine for Part 1, you can even opt for [A*](https://en.wikipedia.org/wiki/A*_search_algorithm). Both works since each subgrid only contains 1 robot and 1 target. I end up lucky after starting part 1 with BFS because now I can reuse it for Part 2’s heuristic.
+
+```cpp
+vector<vi> d(n, vi(m, -1));
+queue<pii> q;
+int dx[] = {0, 1, 0, -1}, dy[] = {1, 0, -1, 0};
+for (auto &r: targets) {
+    q.push(r);
+    d[r.x][r.y] = 0;
+    while (!q.empty()) {
+        auto [x, y] = q.front();
+        q.pop();
+        for (int i=0; i<4; i++) {
+            int new_x = x + dx[i], new_y = y + dy[i];
+            if (new_x<0 || new_x==n || new_y<0 || new_y==m) continue;
+            if (grid[new_x][new_y] == '#') continue;
+            if (d[new_x][new_y] != -1) continue;
+            d[new_x][new_y] = d[x][y] + 1;
+            q.push({new_x, new_y});
+        }
+    }
+}
+for (auto &i: robots) ans1 += d[i.x][i.y];
+```
+
+The heuristic is just the furthest distance of all robots to their target, check if a new unvisited state produces a different heuristic to explore. This could’ve been a `priority_queue` , but I figured this might be less syntactical(?)
+
+```cpp
+auto get_heur = & {
+    int ans = 0;
+    for (auto &i: v) ans = max(ans, d[i.x][i.y]);
+    return ans;
+};
+ans2 = get_heur(robots);
+set<vector<pii>> seen;
+unordered_map<int, vector<vector<pii>>> heur_space;
+heur_space[ans2].push_back(robots);
+
+while (get_heur(robots)) {
+    while (heur_space[ans2].empty()) ans2++;
+    robots = heur_space[ans2].back();
+    heur_space[ans2].pop_back();
+
+    if (seen.contains(robots)) continue;
+    seen.insert(robots);
+
+    int new_heur = ans2 - get_heur(robots) + 1;
+    for (int i=0; i<4; i++) {
+        auto nxt = robots;
+        for (auto &j: nxt) {
+            int new_x = j.x + dx[i], new_y = j.y + dy[i];
+            if (new_x<0 || new_x==n || new_y<0 || new_y==m) continue;
+            if (grid[new_x][new_y] == '#') continue;
+            j = {new_x, new_y};
+        }
+        if (!seen.contains(nxt)) 
+            heur_space[new_heur+get_heur(nxt)].push_back(nxt);
+    }
+}
+```
+
+## Day 11
+
+Straight forward simulation for part 1, do what it says. Part 2 asks the inverse problem, and one could simulate the inverse problem by repeating the simulation backwards. 
+
+The unconditional instructions were straightforward.
+
+For conditional instructions, you can decide whether to follow if the inverse operator complies, or not to follow if it doesn’t comply. Now, our branching factor becomes 2^n for the number of conditionals. There are 100-ish conditionals in the actual testcase, memory constraints would give out before we address the time limit.
+
+To keep the number of possibilities manageable, we should use ranges to represent our numbers. And remember to merge our ranges after each operation. The solution gave us 15 figures, with 6 figures of ranges - meaning the ranges at the end must be very large.
+
+```cpp
+vector<pll> st;
+st.push_back({2026, 2026});
+auto rev_lines = lines;
+reverse(rev_lines.begin(), rev_lines.end());
+for (auto &tk: rev_lines) {
+    vector<pll> new_st;
+    bool branch = tk.size() > 5;
+    bool plus = tk[3] == "+";
+    for (auto &[l, r]: st) {
+        ll val = plus ? stoll(tk[4]) : stoll(tk[2]);
+        pll curr;
+        if (plus) curr = {l-val, r-val};
+        else curr = {val-r, val-l};
+        if (!branch) {
+            new_st.push_back(curr);
+            continue;
+        }
+        bool larger = tk[7] == ">";
+        val = stoll(tk[8]);
+        if (larger) {
+            new_st.push_back({max(curr.x, val+1), curr.y});
+            new_st.push_back({l, min(r, val)});
+        } else {
+            new_st.push_back({curr.x, min(curr.y, val-1)});
+            new_st.push_back({max(l, val), r});
+        }
+    }
+    st.clear();
+    sort(new_st.begin(), new_st.end());
+    for (auto &[l, r]: new_st) {
+        if (l > r) continue;
+        if (!st.empty() && l <= st.back().y+1) 
+            st.back().y = max(st.back().y, r);
+        else st.push_back({l, r});
+    }
+}
+```
+
+## Day 12
+
+Final day, sweet mercy!
+
+Day 10 and 11 gave me a false sense of security after the storm that was day 7, 8, 9, reading day 12 already messed with my comprehension. After getting the gist of day 12, I gave up implementing this in C++ since this graph was going to grow exponentially-ish? Thank you `networkx` for the suite of graph algorithms at the ready.
+
+Start by calculating the distance between doors in every mundane room. The testcases were designed such that every door between mundane rooms are aligned, so no need for backtracking. We can immediately ensure the distance between rooms is 1. Iterate the graph expansion for 8 times and return the shortest distance between 2 sides from the first iteration.
+
+```python
+import networkx as nx
+import re
+
+DIRS = [(-1,  0), ( 1,  0), ( 0, -1), ( 0,  1),]
+
+room = lambda s: {
+    (r, c): ch
+        for r, ln in enumerate(s.split("\n"))
+        for c, ch in enumerate(ln)
+}
+
+with open("day_12_input.txt") as f:
+    data = f.read().strip()
+
+rooms = {
+    name: (room(recursive), room(mundane))
+        for name, recursive, mundane in
+            re.findall(r'Room "(.)":\n\n(.*?)\n\n(.*?)(?:\n\n|$)', data, re.DOTALL)
+}
+
+N = max(rooms["T"][0])[0] + 1
+doorway = lambda dr, dc: (N // 2 * (1 + dr), N // 2 * (1 + dc))
+
+def distances(G, doors):
+    G.add_nodes_from(doors.values())
+    return {
+        (d1, d2): dist[v]
+            for d1, u in doors.items()
+            for dist in [
+                nx.single_source_dijkstra_path_length(G, u),
+            ]
+            for d2, v in doors.items()
+            if d1 != d2 and v in dist
+    }
+
+dists = {}
+for name, (_, mundane) in rooms.items():
+    G = nx.grid_2d_graph(N, N)
+    G.remove_nodes_from(p for p, ch in mundane.items() if ch == "#")
+    dists[name] = distances(G, { d: doorway(*d) for d in DIRS })
+
+for _ in range(1 + 8):
+    dists0 = {}
+    for name, (recursive, _) in rooms.items():
+        G = nx.Graph()
+        for (r, c), ch in recursive.items():
+            G.add_weighted_edges_from(
+                ((r, c, d1), (r, c, d2), dist)
+                    for (d1, d2), dist in dists[ch].items()
+            )
+            for dr, dc in DIRS:
+                G.add_edge((r, c, (dr, dc)), (r + dr, c + dc, (-dr, -dc)), weight=1)
+        dists0[name] = distances(G, { d: (*doorway(*d), d) for d in DIRS })
+    dists = dists0
+
+print(dists["T"][(0, -1), (0, 1)])
+```
+
+# Outro
+
+Probably one of the hardest AoCs, with new contenders being day 7, 9 and 12. Really loved working with friends to solve this year’s puzzles. Some feedback include less emphasis on string parsing, and more graph theory problems outside of grids. 
+
+In other news, if you’ve made it all the way down here: winter break is giving me time so website revamp will be here soon, big job news coming later 2027. And love yall from HC!
+
+![brainmade.org](https://brainmade.org/88x31-light.png)
